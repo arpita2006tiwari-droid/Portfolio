@@ -1,73 +1,90 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, useSpring } from 'framer-motion';
 
 const Cursor = () => {
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [mousePos, setMousePos] = useState({ x: -100, y: -100 });
   const [isHovering, setIsHovering] = useState(false);
+  const [cursorText, setCursorText] = useState('');
+  const [isTouch] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.matchMedia('(pointer: coarse)').matches;
+    }
+    return false;
+  });
 
-  const springConfig = { damping: 25, stiffness: 150 };
-  const cursorX = useSpring(0, springConfig);
-  const cursorY = useSpring(0, springConfig);
+  const springConfig = { damping: 28, stiffness: 220, mass: 0.5 };
+  const cursorX = useSpring(-100, springConfig);
+  const cursorY = useSpring(-100, springConfig);
 
   useEffect(() => {
+    if (isTouch) return;
+
     const handleMouseMove = (e) => {
-      cursorX.set(e.clientX - 24);
-      cursorY.set(e.clientY - 24);
+      cursorX.set(e.clientX);
+      cursorY.set(e.clientY);
       setMousePos({ x: e.clientX, y: e.clientY });
     };
 
     const handleMouseOver = (e) => {
-      if (e.target.tagName === 'A' || e.target.tagName === 'BUTTON' || e.target.closest('a') || e.target.closest('button')) {
+      const target = e.target;
+      const clickable = target.closest('a, button, [role="button"], input, textarea, .hover-target');
+      
+      if (clickable) {
         setIsHovering(true);
+        const customText = clickable.getAttribute('data-cursor');
+        setCursorText(customText || '');
       } else {
         setIsHovering(false);
+        setCursorText('');
       }
     };
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseover', handleMouseOver);
-    
-    // Hide default cursor
-    document.body.style.cursor = 'none';
 
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseover', handleMouseOver);
-      document.body.style.cursor = 'auto';
     };
-  }, [cursorX, cursorY]);
+  }, [cursorX, cursorY, isTouch]);
+
+  if (isTouch) return null;
 
   return (
     <>
-      {/* The large circular lens that turns things B&W and feels "large" */}
+      {/* Outer electric chrome ring */}
       <motion.div
-        className="fixed top-0 left-0 w-48 h-48 rounded-full pointer-events-none z-[9999] border border-white/20 flex items-center justify-center shadow-[0_0_50px_rgba(0,0,0,0.05)]"
+        className="fixed top-0 left-0 pointer-events-none z-[9999] rounded-full border border-white/40 bg-gradient-to-tr from-[#00F0FF]/10 via-[#E6E0F0]/5 to-transparent backdrop-blur-[1px] shadow-[0_0_20px_rgba(0,240,255,0.18)] flex items-center justify-center transition-opacity duration-300"
         style={{
-          x: mousePos.x - 96,
-          y: mousePos.y - 96,
-          backdropFilter: 'grayscale(0.6) contrast(1.1) brightness(1.05)',
-          scale: isHovering ? 1.4 : 1,
-          transition: { type: 'spring', damping: 30, stiffness: 200 }
+          x: cursorX,
+          y: cursorY,
+          translateX: '-50%',
+          translateY: '-50%',
         }}
+        animate={{
+          width: isHovering ? (cursorText ? 84 : 48) : 28,
+          height: isHovering ? (cursorText ? 84 : 48) : 28,
+          borderColor: isHovering ? 'rgba(0, 240, 255, 0.85)' : 'rgba(229, 228, 226, 0.4)',
+          backgroundColor: isHovering ? 'rgba(0, 240, 255, 0.12)' : 'rgba(255, 255, 255, 0.04)',
+        }}
+        transition={{ type: "spring", stiffness: 350, damping: 25 }}
       >
-        {/* Subtle inner ring */}
-        <div className="w-[98%] h-[98%] rounded-full border border-white/5" />
+        {cursorText && (
+          <span className="text-[9px] font-mono uppercase tracking-widest text-[#00F0FF] font-bold select-none text-center px-1">
+            {cursorText}
+          </span>
+        )}
       </motion.div>
 
-      {/* Hover state cursor (when on links) */}
-      <motion.div
-        className="fixed top-0 left-0 w-24 h-24 rounded-full pointer-events-none z-[9998] border-2 border-primary flex items-center justify-center"
-        initial={{ scale: 0, opacity: 0 }}
-        animate={{ 
-          x: mousePos.x - 48, 
-          y: mousePos.y - 48,
-          scale: isHovering ? 1 : 0,
-          opacity: isHovering ? 1 : 0
+      {/* Inner electric cyan core bead */}
+      <div 
+        className="fixed top-0 left-0 pointer-events-none z-[9999] w-1.5 h-1.5 rounded-full bg-[#00F0FF] shadow-[0_0_10px_#00F0FF] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-150"
+        style={{
+          left: `${mousePos.x}px`,
+          top: `${mousePos.y}px`,
+          opacity: isHovering ? 0 : 1
         }}
-        transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-      >
-        <span className="text-[10px] font-bold uppercase tracking-tighter text-primary">View</span>
-      </motion.div>
+      />
     </>
   );
 };
